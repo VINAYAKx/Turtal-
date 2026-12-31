@@ -47,7 +47,7 @@ void main(){
   /* dielectric Fresnel reflection of sky and clouds */
   vec3 R=reflect(-V,n);R=normalize(vec3(R.x,abs(R.y)+.012,R.z));
   vec4 cd=clouds(R);vec3 refl=mix(skyGrad(R),cd.rgb,cd.a);
-  float F=.02+.98*pow(1.-nv,5.);
+  float F=(.02+.98*pow(1.-nv,5.))*mix(.45,1.,smoothstep(4.,45.,d)); /* keeps the shallows turquoise */
   /* Beer-Lambert body colour over a caustic-lit seabed */
   float depth=max(d,0.)*.12+.03+.06*smoothstep(-2.,0.,d);
   vec3 irr=uSunCol*max(uSunDir.y,.12)*.7+uSkyAmb*.9;
@@ -62,7 +62,9 @@ void main(){
   /* sun or moon glitter */
   vec3 H=(uSunDir+V)/max(length(uSunDir+V),1e-4);
   float rough=mix(.1,.3,smoothstep(12.,160.,dist)),a=rough*rough,nl=clamp(dot(n,uSunDir),0.,1.);
-  float spec=min(D_ggx(clamp(dot(n,H),0.,1.),a)*V_smith(nv,max(nl,.001),a),250.)*(.02+.98*pow(1.-clamp(dot(V,H),0.,1.),5.))*nl;
+  /* capped at 24, with a soft knee and a fade toward the horizon so it never merges into a white disc */
+  float dv=D_ggx(clamp(dot(n,H),0.,1.),a)*V_smith(nv,max(nl,.001),a);
+  float spec=min(dv/(1.+dv/24.),24.)*(.02+.98*pow(1.-clamp(dot(V,H),0.,1.),5.))*nl*(1.-.7*smoothstep(30.,130.,dist));
   float op=clamp(.1+.9*smoothstep(-2.2,2.6,d),0.,1.);
   vec3 C=mix(body,refl,F)*op+refl*F*(1.-op)+uSunCol*spec*clamp(op+.4,0.,1.);
   float A=op+(1.-op)*F;
@@ -73,9 +75,9 @@ void main(){
   float front=1.-smoothstep(.04,.7,edge+(nf-.5)*.9);
   float trail=(1.-smoothstep(.4,3.6,edge+(nf-.5)*1.6))*lace;
   float brk=smoothstep(.4,.68,vCrest+(nf-.5)*.6);
-  float wash=lace*smoothstep(.08,.42,vCrest+(nf-.5)*.35)*.85;
-  float far=lace*(1.-smoothstep(1.,6.,abs(d-8.)))*smoothstep(.5,.78,nf)*.6;
+  float wash=lace*smoothstep(.08,.42,vCrest+(nf-.5)*.35)*.55;
+  float far=lace*(1.-smoothstep(1.,6.,abs(d-8.)))*smoothstep(.5,.78,nf)*.3;
   float foam=clamp(max(max(front*(.55+.45*lace),trail*.85),max(brk*(.7+.3*lace),max(wash,far))),0.,1.);
-  C=mix(C,(uSkyAmb*1.15+uSunCol*(.2+.45*max(uSunDir.y,0.)))*.85,foam);A=max(A,foam*.96);
+  C=mix(C,(uSkyAmb*1.15+uSunCol*(.15*max(uSunDir.y,0.)))*.78,foam);A=max(A,foam*.96);
   o=enc(atmos(C/max(A,.05),vW)*A,A);
 }`;

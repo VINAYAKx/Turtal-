@@ -10,7 +10,7 @@ import {scene} from './view.js';
 import {M4x,ORIGIN,ONE,LOW,TS,TL,PLANE,build,share,speck,decal} from './models.js';
 import {vulnerable,hurt,throwTurtle} from './turtles.js';
 
-export const crabMat=M4x({kind:6,cast:true,rough:.36,sss:.4,fill:.3}), crabEye=M4x({rough:.05,fill:.3,cast:true});
+export const crabMat=M4x({kind:6,cast:true,rough:.62,sss:.15,fill:.3}), crabEye=M4x({rough:.05,fill:.3,cast:true});
 const sgnPow=(v,p)=>Math.sign(v)*Math.pow(Math.abs(v),p);
 const CRAB=(()=>{
   const shellG=E.surfP(30,16,(u,v)=>{
@@ -33,9 +33,9 @@ const CRAB=(()=>{
         [E.tube([[side*.73,-.12,0],[side*.81,-.34,0],[side*.8,-.53,0]],[.032,.018,.002],6),ORIGIN,ONE,0x8a5a33],
         [LOW,[side*.39,.3,0],[.057,.057,.057],0xa46c3f]])),
       arm:share(build([[E.tube([[0,0,0],[side*.24,.07,.16],[side*.4,.18,.42]],[.09,.108,.074],9),ORIGIN,ONE,speck(0xb47843,0x925a2e,.15)]])),
-      hand:share(build([[E.tube([[0,0,-.13*S],[0,.005*S,-.02*S],[0,0,.14*S],[0,-.035*S,.29*S],[0,-.07*S,.4*S]],[.07*S,.17*S,.19*S,.14*S,.085*S],11),ORIGIN,[.62,1,1],speck(0xd6b586,0xc79e6c,.07)],
-        [E.tube([[0,-.08*S,.34*S],[0,-.12*S,.52*S],[0,-.085*S,.68*S],[0,-.02*S,.75*S]],[.078*S,.048*S,.024*S,.002],8),ORIGIN,[.7,1,1],0xe3cfa8]])),
-      jaw:share(build([[E.tube([[0,0,0],[0,.055*S,.2*S],[0,.02*S,.39*S],[0,-.075*S,.49*S]],[.072*S,.052*S,.028*S,.002],8),ORIGIN,[.7,1,1],0xd8bc8e]])),
+      hand:share(build([[E.tube([[0,0,-.13*S],[0,.005*S,-.02*S],[0,0,.14*S],[0,-.035*S,.29*S],[0,-.07*S,.4*S]],[.07*S,.17*S,.19*S,.14*S,.085*S],11),ORIGIN,[.62,1,1],speck(0xb89364,0xa67e4f,.07)],
+        [E.tube([[0,-.08*S,.34*S],[0,-.12*S,.52*S],[0,-.085*S,.68*S],[0,-.02*S,.75*S]],[.078*S,.048*S,.024*S,.002],8),ORIGIN,[.7,1,1],0xc7ab7c]])),
+      jaw:share(build([[E.tube([[0,0,0],[0,.055*S,.2*S],[0,.02*S,.39*S],[0,-.075*S,.49*S]],[.072*S,.052*S,.028*S,.002],8),ORIGIN,[.7,1,1],0xc7ab7c]])),
       S
     };
   };
@@ -44,7 +44,7 @@ const CRAB=(()=>{
 export function makeCrab(){
   const g=new E.Node(),legs=[],claws=[];
   g.add(new E.Mesh(CRAB.body,crabMat),new E.Mesh(CRAB.eyes,crabEye));
-  const ao=decal(PLANE,0,{shape:4,multiply:true,opacity:.58},g);ao.position.y=.05;ao.scale.set(2.1,1.6,1);
+  const ao=decal(PLANE,0,{shape:4,multiply:true,opacity:.68},g);ao.position.y=.025;ao.rotation.x=-Math.PI/2-.045;ao.scale.set(2.1,1.6,1);
   for(const side of[-1,1])for(let i=0;i<4;i++){
     const leg=new E.Node();leg.position.set(side*.48,.52,.18-i*.19);leg.rotation.y=side*(i-1.2)*.25;
     leg.add(new E.Mesh(CRAB.sides[side].leg,crabMat));g.add(leg);legs.push(leg);

@@ -201,7 +201,7 @@ export class Renderer{
     let u=this.main.u;gl.useProgram(this.main.p);this.common(u,cam,env);
     gl.uniformMatrix4fv(u.uVP,false,vp);gl.uniformMatrix4fv(u.uLightVP,false,this.lvp);
     gl.uniform4f(u.uShadowP,.03+2*S/size,.06/(2*S),q.taps,1);gl.uniform2fv(u.uPD,this.poisson);
-    gl.uniform3fv(u.uFill,env.fill);gl.uniform4fv(u.uPL,env.points);
+    gl.uniform3fv(u.uFill,env.fill);
     gl.cullFace(gl.BACK);
     for(let i=0;i<this.nO;i++)this.lit(this.opaque[i]);
     /* ---- sky fills what is left ---- */

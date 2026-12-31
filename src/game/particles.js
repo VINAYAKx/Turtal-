@@ -28,20 +28,20 @@ export function updateFx(dt){
     p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;const d=Math.pow(.12,dt);p.vx*=d;p.vy*=d;p.vz*=d;
   }
 }
-/* writes straight into the renderer's particle buffer: x y z size r g b a kind seed; kind 0 glow, 1 puff, 2 grain, 3 fire */
+/* writes straight into the renderer's particle buffer: x y z size r g b a kind seed; kind 1 dust, 2 grain */
 export function drawFx(){
   const f=renderer.fx,max=f.length/10;let n=renderer.nfx;
   for(let i=0;i<PN&&n<max;i++){
     const p=parts[i];if(p.life<=0)continue;
     const c=p.c,o=n++*10;
     f[o]=p.x;f[o+1]=p.y;f[o+2]=p.z;f[o+3]=p.s*Math.min(1,p.life*3);f[o+4]=c[0];f[o+5]=c[1];f[o+6]=c[2];f[o+7]=1;
-    f[o+8]=c[0]>.99&&c[2]<.3?3:2;f[o+9]=i%97;
+    f[o+8]=2;f[o+9]=i%97;
   }
   for(let i=0;i<smoke.length&&n<max;i++){
     const p=smoke[i];if(p.life<=0)continue;
-    const u=1-p.life/p.max,c=p.c,fire=c[0]===1&&!p.add,o=n++*10;
-    f[o]=p.x;f[o+1]=p.y;f[o+2]=p.z;f[o+3]=p.r0+(p.r1-p.r0)*Math.sqrt(u);f[o+4]=c[0];f[o+5]=c[1]*(fire?1-u*.5:1);f[o+6]=c[2];
-    f[o+7]=p.add?(1-u)*.9:Math.min(1,(1-u)*1.8)*(p.kind===1&&!fire?.82:1);f[o+8]=p.add?0:fire?3:p.kind;f[o+9]=(i+7)%97;
+    const u=1-p.life/p.max,c=p.c,o=n++*10;
+    f[o]=p.x;f[o+1]=p.y;f[o+2]=p.z;f[o+3]=p.r0+(p.r1-p.r0)*Math.sqrt(u);f[o+4]=c[0];f[o+5]=c[1];f[o+6]=c[2];
+    f[o+7]=Math.min(1,(1-u)*1.8)*.82;f[o+8]=p.kind;f[o+9]=(i+7)%97;
   }
   renderer.nfx=n;
 }

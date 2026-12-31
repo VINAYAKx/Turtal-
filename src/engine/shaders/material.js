@@ -8,7 +8,7 @@ void main(){mat4 M=uModel*mat4(m0,m1,m2,m3);vec4 w=place(M);vW=w.xyz;vO=aPos;vC=
 
 /* ---------- main PBR material shader ---------- */
 export const MAIN_FS=HEAD+`in vec3 vN,vW,vO,vC,vT;out vec4 o;
-uniform int uKind,uShape;uniform float uOpacity;uniform vec3 uColor,uFill;uniform vec4 uMat,uPL[2];
+uniform int uKind,uShape;uniform float uOpacity;uniform vec3 uColor,uFill;uniform vec4 uMat;
 uniform sampler2D uSand;
 `+COMMON+BRDF+SHADOW+LEAF+`
 const vec2 SC[13]=vec2[](vec2(0,-.29),vec2(0,-.145),vec2(0,.005),vec2(0,.155),vec2(0,.295),
@@ -35,7 +35,7 @@ void main(){
     else if(uShape==3)a*=1.-smoothstep(.15,.5,r+(nn-.5)*.32);
     else if(uShape==4)a*=1.-smoothstep(.1,.5,r);
     if(a<.004)discard;
-    if(uShape==4){vec3 f=vec3(1.-a);o=vec4(uEnc>.5?sqrt(f):f,1.);return;}
+    if(uShape==3||uShape==4){vec3 f=uShape==3?mix(vec3(1.),pow(uColor,vec3(2.2)),a):vec3(1.-a);o=vec4(uEnc>.5?sqrt(f):f,1.);return;}
     vec3 dc=atmos(pow(uColor,vec3(2.2))*uMat.x,vW);
     o=enc(dc*a,uMat.y>.5?0.:a);return;
   }
@@ -138,13 +138,13 @@ void main(){
     alb*=(dot(alb,vec3(.333))>.6?.93+.09*smoothstep(.08,.45,edge):.82+.3*smoothstep(.08,.45,edge))*(.85+.3*sp);
     bh=edge*.006+sp*.002;bk=1.;
   }else if(uKind==6){
-    /* speckled, micro-bumped wet chitin */
+    /* speckled, micro-bumped chitin */
     vec2 q=vO.xz+vO.y*vec2(.61,.37);
     vec4 a=nz(q*1.3),b=nz(q*4.1+.37),d=nz(q*7.7+.5);
     alb*=.84+.32*a.r;
     alb=mix(alb,alb*vec3(.66,.54,.46),(1.-smoothstep(.2,.36,b.b))*smoothstep(.42,.68,a.g)*.75);
     alb+=vec3(.08,.062,.037)*(1.-smoothstep(.08,.22,d.b));
-    rough=mix(rough,.14,smoothstep(.56,.76,a.g));
+    rough=clamp(rough,.48,.85); /* no wet-gloss patches */
     bh=(1.-smoothstep(.1,.6,b.b))*.0045+(1.-smoothstep(.1,.5,d.b))*.0018;bk=1.;
   }else if(uKind==7){
     /* sun-bleached cracked driftwood */
@@ -204,7 +204,9 @@ void main(){
   float sh=shadow(vW,gn),wrap=.35*sss,dl=clamp((nl+wrap)/(1.+wrap),0.,1.);
   float nh=clamp(dot(n,H),0.,1.),vh=clamp(dot(V,H),0.,1.),al=max(rough*rough,.012);
   vec3 f0=mix(vec3(.04),alb,metal),F=f0+(1.-f0)*pow(1.-vh,5.);
-  vec3 spec=F*min(D_ggx(nh,al)*V_smith(nv,cl,al),60.)*cl;
+  float dv=D_ggx(nh,al)*V_smith(nv,cl,al);
+  if(uKind==3)dv/=1.+dv/2.; /* soft knee: a low sun on wet sand must not burn a white disc */
+  vec3 spec=F*min(dv,60.)*cl;
   vec3 dif=alb*(1.-metal);
   float face=smoothstep(-.06,.12,dot(gn,L));
   vec3 c=(dif*dl*(1.-F)+spec*face)*uSunCol*sh*mix(1.,ao,.5);
@@ -218,11 +220,6 @@ void main(){
     c+=dif*uFill*uMat.w*(.35+.65*nv);
     c+=uSunCol*pow(1.-nv,3.)*clamp(dot(-L,V),0.,1.)*.12*uMat.w*sh;
   }
-  for(int i=0;i<2;i++){
-    vec3 l=uPL[i].xyz-vW;float d2=dot(l,l);vec3 ld=l/sqrt(d2+1e-4);
-    float k=max(dot(n,ld)*.75+.25,0.);
-    c+=(dif+f0*min(D_ggx(max(dot(n,normalize(ld+V)),0.),al),30.)*.25)*vec3(1.,.42,.1)*uPL[i].w*k*2.5/(1.+d2*.22);
-  }
   if(uKind==3){
     /* water film on wet sand: sky, cloud and sun reflections */
     vec3 nw=normalize(mix(n,vec3(0.,1.,0.),.65));
@@ -230,7 +227,7 @@ void main(){
     vec3 Rw=reflect(-V,nw);Rw=normalize(vec3(Rw.x,abs(Rw.y)+.01,Rw.z));
     vec4 cd=clouds(Rw);
     c=mix(c,mix(skyGrad(Rw),cd.rgb,cd.a),(.025+.975*pow(1.-nvw,5.))*film*.95);
-    c+=uSunCol*min(D_ggx(clamp(dot(nw,H),0.,1.),.045),40.)*.05*film*sh;
+    c+=uSunCol*min(D_ggx(clamp(dot(nw,H),0.,1.),.045),8.)*.05*film*sh;
     c+=uSunCol*spark*9.*sh;
   }
   o=enc(atmos(c,vW),0.);
