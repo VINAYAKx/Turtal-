@@ -1,7 +1,7 @@
 /* hatchlings: model, behaviour and render sync */
 import * as E from '../engine/index.js';
 import {TAU} from '../engine/math.js';
-import {rand,clamp} from '../engine/util.js';
+import {rand,clamp,lerp} from '../engine/util.js';
 import {SFX} from '../engine/audio.js';
 import {HALF,NPC} from './config.js';
 import {G,L,turtles,player} from './state.js';
@@ -55,7 +55,7 @@ const headMat=M4x({kind:2,cast:true,rough:.66,sss:.35,fill:.6});
 const finMat=M4x({kind:2,cast:true,rough:.68,sss:.8,fill:.6});
 const eyeMat=M4x({rough:.05,fill:.3});
 const aoMat=M4x({kind:4,shape:4,transparent:true,multiply:true,opacity:.62});
-let turtleMeshes,turtleAO,ring,glow;
+let turtleMeshes,turtleAO,ring,glow,marker;
 export function initTurtles(){
 turtleMeshes=PART_GEO.map((g,j)=>{
   const m=new E.Instanced(g,[shellMat,headMat,finMat,finMat,finMat,finMat,eyeMat][j],NPC+1);
@@ -64,6 +64,7 @@ turtleMeshes=PART_GEO.map((g,j)=>{
 });
 ring=decal(share(E.ring(.68,.78,48)),0x55ff8a,{opacity:.9,emit:1.5});
 glow=decal(PLANE,0x33ff77,{opacity:.26,shape:1,additive:true,emit:1.2});glow.scale.set(2.4,2.4,1);
+marker=decal(E.cyl(.18,0,.3,4),0x7af0a0,{opacity:.95,emit:1.4});marker.rotation.x=0; /* "you are here" */
 turtleAO=new E.Instanced(PLANE,aoMat,NPC+1);scene.add(turtleAO);
 }
 
@@ -127,13 +128,14 @@ export function updateTurtles(dt){
 
 /* ---------- render sync ---------- */
 const base=new E.Node(),part=new E.Node(),turtleBlob=new E.Node(),M=new E.M4();
-export function syncTurtles(){
+export function syncTurtles(a,time){
   for(const t of turtles){
     const shown=t.state!=='dead'&&t.state!=='safe'&&t.state!=='wait';
-    const air=t.state!=='walk', gait=t.moving&&!air?G.clock*(t.dashT>0?22:12)+t.phase:air?G.clock*18:t.phase;
-    const s=shown?t.scale:0;
-    base.position.set(t.x,t.y+(t.moving&&!air?Math.abs(Math.sin(gait))*.05:0)-(t.tuck?.06:0),t.z);
-    base.rotation.set(t.state==='tumble'?t.spin:0,t.yaw,t.state==='tumble'?t.spin*.6:t.moving?Math.sin(gait)*.07:0);
+    if(!shown){if(t.culled)continue;t.culled=true;}else t.culled=false; /* hidden ones are written once */
+    const air=t.state!=='walk', gait=t.moving&&!air?time*(t.dashT>0?22:12)+t.phase:air?time*18:t.phase;
+    const s=shown?t.scale:0,x=lerp(t.px,t.x,a),y=lerp(t.py,t.y,a),z=lerp(t.pz,t.z,a),spin=lerp(t.pspin,t.spin,a);
+    base.position.set(x,y+(t.moving&&!air?Math.abs(Math.sin(gait))*.05:0)-(t.tuck?.06:0),z);
+    base.rotation.set(t.state==='tumble'?spin:0,t.yaw,t.state==='tumble'?spin*.6:t.moving?Math.sin(gait)*.07:0);
     base.scale.set(s,s,s);base.updateMatrix();
     for(let j=0;j<7;j++){
       const q=PART_POS[j===6?1:j];part.position.set(q[0],q[1],q[2]);part.rotation.set(0,0,0);let k=1;
@@ -142,11 +144,12 @@ export function syncTurtles(){
       part.scale.set(k,k,k);part.updateMatrix();M.multiplyMatrices(base.matrix,part.matrix);turtleMeshes[j].setMatrixAt(t.i,M);
     }
     const ao=s/(1+t.lift);
-    turtleBlob.position.set(t.x,groundY(t.x,t.z)+.015,t.z);turtleBlob.rotation.set(-Math.PI/2-.045,0,t.yaw);
+    turtleBlob.position.set(x,groundY(x,z)+.015,z);turtleBlob.rotation.set(-Math.PI/2-.045,0,t.yaw);
     turtleBlob.scale.set(.95*ao,1.15*ao,1);turtleBlob.updateMatrix();turtleAO.setMatrixAt(t.i,turtleBlob.matrix);
   }
-  const vis=player.state!=='dead'&&player.state!=='safe',gy=groundY(player.x,player.z);
-  ring.visible=glow.visible=vis;ring.position.set(player.x,gy+.09,player.z);glow.position.set(player.x,gy+.07,player.z);
-  const pu=1+Math.sin(G.clock*5)*.07;ring.scale.set(pu,pu,1);
-  ring.material.opacity=player.inv>0?.45+.5*Math.abs(Math.sin(G.clock*16)):.95;
+  const vis=player.state!=='dead'&&player.state!=='safe',x=lerp(player.px,player.x,a),z=lerp(player.pz,player.z,a),gy=groundY(x,z);
+  ring.visible=glow.visible=marker.visible=vis;ring.position.set(x,gy+.09,z);glow.position.set(x,gy+.07,z);
+  marker.position.set(x,lerp(player.py,player.y,a)+1.05+Math.sin(time*4)*.05,z);marker.rotation.y=time*2;
+  const pu=1+Math.sin(time*5)*.07;ring.scale.set(pu,pu,1);
+  ring.material.opacity=player.inv>0?.45+.5*Math.abs(Math.sin(time*16)):.95;
 }

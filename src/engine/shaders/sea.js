@@ -9,16 +9,18 @@ void gerstner(vec2 p,vec2 D,float len,float A,inout vec3 disp,inout vec3 g){
 float seaWaves(vec2 p,out vec3 disp,out vec3 n){
   float d=uShore-p.y,crest=0.;disp=vec3(0.);
   if(d<0.){disp.y=-d*.045+.075;n=normalize(vec3(0.,1.,-.045));return 0.;}
-  float open_=smoothstep(0.,7.,d);vec3 g=vec3(0.);
-  gerstner(p,vec2(.158,.987),11.5,.15*open_,disp,g);
-  gerstner(p,vec2(-.382,.924),6.4,.08*open_,disp,g);
-  gerstner(p,vec2(.622,.783),3.6,.042*open_,disp,g);
-  gerstner(p,vec2(-.0995,.995),2.05,.02*open_,disp,g);
+  /* swell fades out where the grid turns too coarse to carry it */
+  float open_=smoothstep(0.,7.,d)*(1.-smoothstep(30.,44.,abs(p.x)));vec3 g=vec3(0.);
+  float longW=open_*(1.-smoothstep(18.,34.,d)),midW=open_*(1.-smoothstep(16.,28.,d)),shortW=open_*(1.-smoothstep(12.,22.,d));
+  gerstner(p,vec2(.158,.987),11.5,.15*longW,disp,g);
+  gerstner(p,vec2(-.382,.924),6.4,.08*midW,disp,g);
+  gerstner(p,vec2(.622,.783),3.6,.042*shortW,disp,g);
+  gerstner(p,vec2(-.0995,.995),2.05,.02*shortW,disp,g);
   disp.y+=.075;
   for(int j=0;j<3;j++){
     float u=fract(uTime*.11+float(j)/3.),zc=uShore-19.+u*18.,swell=sin(u*3.14159);
     float hb=swell*(.72+.28*sin(p.x*.23+float(j)*2.1));
-    float sh=p.y>zc?2.1:.95,q=(p.y-zc)*sh,ex=exp(-q*q),w=hb*ex;
+    float sh=p.y>zc?1.6:.9,q=(p.y-zc)*sh,ex=exp(-q*q),w=hb*ex;
     disp.y+=w*.95;crest=max(crest,w);
     g.y+=.95*w*(-2.*q*sh);g.x+=.95*ex*swell*.28*.23*cos(p.x*.23+float(j)*2.1);
   }
@@ -26,15 +28,15 @@ float seaWaves(vec2 p,out vec3 disp,out vec3 n){
   return crest;
 }
 `;
-export const SEA_VS=HEAD+'layout(location=0) in vec3 aPos;uniform mat4 uVP;uniform float uTime,uShore;out vec3 vW;out vec2 vP;out float vCrest;'+WAVES+
-  'void main(){vec3 disp,n;vec2 p=aPos.xz;vCrest=seaWaves(p,disp,n);vW=vec3(p.x+disp.x,disp.y,p.y+disp.z);vP=p;gl_Position=uVP*vec4(vW,1.);}';
-export const SEA_FS=HEAD+`in vec3 vW;in vec2 vP;in float vCrest;out vec4 o;
+export const SEA_VS=HEAD+'layout(location=0) in vec3 aPos;uniform mat4 uVP;uniform float uTime,uShore;out vec3 vW,vN0;out vec2 vP;out float vCrest,vH;'+WAVES+
+  'void main(){vec3 disp,n;vec2 p=aPos.xz;vCrest=seaWaves(p,disp,n);vN0=n;vH=disp.y;vW=vec3(p.x+disp.x,disp.y,p.y+disp.z);vP=p;gl_Position=uVP*vec4(vW,1.);}';
+export const SEA_FS=HEAD+`in vec3 vW,vN0;in vec2 vP;in float vCrest,vH;out vec4 o;
 uniform vec3 uShallow,uDeep;uniform sampler2D uWater;
-`+COMMON+BRDF+WAVES+`
+`+COMMON+BRDF+`
 void main(){
   float edge=surfEdge(vW.x,uTime)-vW.z;
   if(edge<0.)discard;
-  vec3 disp,n0;seaWaves(vP,disp,n0);
+  vec3 n0=normalize(vN0);
   float d=uShore-vW.z,dist=length(uCam-vW);vec3 V=(uCam-vW)/max(dist,1e-4);
   vec2 ra=texture(uWater,vP*.13+uTime*vec2(.012,.038)).rg-.5,rb=texture(uWater,vP*.37+uTime*vec2(-.045,.061)).rg-.5;
   vec2 sl=(ra*.6+rb*.42)*(.4+.6*smoothstep(-2.,3.,d))/(1.+dist*.01);
@@ -56,7 +58,7 @@ void main(){
   vec3 T=exp(-vec3(.9,.22,.14)*depth*1.9);
   vec3 body=bed*T+mix(uShallow,uDeep,1.-exp(-depth*.6))*(irr*.6+.03)*(1.-T);
   float back=pow(clamp(dot(-uSunDir,V),0.,1.),3.);
-  body+=vec3(.012,.34,.23)*uSunCol*vCrest*(.07+.55*back)*clamp(disp.y*1.6,0.,1.);
+  body+=vec3(.012,.34,.23)*uSunCol*vCrest*(.07+.55*back)*clamp(vH*1.6,0.,1.);
   /* sun or moon glitter */
   vec3 H=(uSunDir+V)/max(length(uSunDir+V),1e-4);
   float rough=mix(.1,.3,smoothstep(12.,160.,dist)),a=rough*rough,nl=clamp(dot(n,uSunDir),0.,1.);

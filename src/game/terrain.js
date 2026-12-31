@@ -5,6 +5,7 @@ import {HALF} from './config.js';
 import {L} from './state.js';
 import {env} from './time-of-day.js';
 import {M4x} from './models.js';
+import {renderer} from './view.js';
 
 const sandMat=M4x({kind:3,rough:.92}), seaMat=M4x({});
 export function groundY(x,z){
@@ -29,9 +30,14 @@ export function buildSand(){
   sand.col=cols;return new E.Mesh(sand,sandMat);
 }
 export function buildSea(){
-  /* sea grid: dense near the shore, coarse toward the horizon; release the old one first */
+  /* waves are computed per vertex, so rows and columns are packed where the water is seen up close */
   if(env.sea)env.sea.geometry.dispose();
-  env.sea=new E.Mesh(E.surf(150,130,(u,v)=>{const s=u*2-1;return[Math.sign(s)*(Math.abs(s)*40+Math.pow(Math.abs(s),4)*420),0,-L+5-(v*30+Math.pow(v,4)*400),0,1,0]}),seaMat);
+  const[nx,nz]=renderer.q.sea;
+  env.sea=new E.Mesh(E.surf(nx,nz,(u,v)=>{
+    const s=u*2-1,a=Math.abs(s),g=Math.max(0,a-.8)/.2,f=Math.max(0,v-.8)/.2;
+    const x=Math.sign(s)*(a<.8?a/.8*36:36+g*9+g**4*415),out=v<.8?v/.8*26:26+f*6.5+f**4*393.5;
+    return[x,0,-L+5-out,0,1,0];
+  }),seaMat);
   env.shore=-L;
 }
 export const surfEdge=(x,t)=>-L+1.9+1.6*Math.sin(t*1.35)+.35*Math.sin(x*.45+t*.9)+.15*Math.sin(x*1.6-t*2);

@@ -21,9 +21,6 @@ canvas#c{position:fixed;inset:0;display:block}
 #pin{position:absolute;top:-9px;width:14px;height:14px;margin-left:-7px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#7af0a0;border:2px solid #fff}
 #ticks{position:absolute;inset:0;display:flex;justify-content:space-around;align-items:center;font-size:11px;opacity:.75}
 #dist{font-weight:bold;font-size:14px;margin-top:3px;text-shadow:0 1px 3px #000}
-#you{position:absolute;left:0;top:0;text-align:center;font-weight:bold;font-size:12px;text-shadow:0 1px 3px #000;white-space:nowrap}
-#you .n{color:#7af0a0;font-size:14px}#you .bar{width:74px;height:5px;margin:2px auto}
-#you .l{width:2px;height:20px;background:#7af0a0;margin:2px auto 0}
 #btns{position:fixed;right:14px;top:170px;display:none;flex-direction:column;gap:6px;z-index:6}
 button{font:inherit;color:#fff;cursor:pointer;border-radius:10px;border:2px solid rgba(143,214,224,.6);background:rgba(14,38,52,.82);padding:8px 14px;font-weight:bold}
 button.sel,button.go{background:#2e9e6b;border-color:#b8ffd9}

@@ -61,9 +61,10 @@ export function makeEagle(){
   return{g,wings,feet,legs,tips,shade,mark};
 }
 /* visual follow-through only: bend the primaries with the stroke and tuck the legs in flight */
-export function syncEagles(){
+export function syncEagles(a){
   for(let i=0;i<eagles.length;i++){
     const e=eagles[i];
+    e.g.position.set(lerp(e.px,e.x,a),lerp(e.py,e.y,a),lerp(e.pz,e.z,a));
     e.tips[0].rotation.z=e.wings[0].rotation.z*.55;e.tips[1].rotation.z=e.wings[1].rotation.z*.55;
     e.legs.rotation.x=e.feet.rotation.x>1?-2.7:.9;
   }

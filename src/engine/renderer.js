@@ -10,9 +10,9 @@ import {POST_VS,BRIGHT_FS,BLUR_FS,RAYS_FS,COMP_FS} from './shaders/post.js';
 
 /* mobile-safe presets; no multisampling anywhere, half-float targets on high only */
 export const PRESETS={
-  low:{shadow:512,taps:4,bloom:0,rays:0,mist:0,maxDpr:1,pixels:1.2e6,hdr:false},
-  medium:{shadow:1024,taps:8,bloom:1,rays:0,mist:0,maxDpr:1.25,pixels:1.8e6,hdr:false},
-  high:{shadow:1536,taps:9,bloom:2,rays:16,mist:2,maxDpr:1.5,pixels:2.3e6,hdr:true}
+  low:{shadow:512,taps:4,bloom:0,rays:0,mist:0,maxDpr:1,pixels:1.2e6,hdr:false,sea:[64,56]},
+  medium:{shadow:1024,taps:8,bloom:1,rays:0,mist:0,maxDpr:1.25,pixels:1.8e6,hdr:false,sea:[64,56]},
+  high:{shadow:1536,taps:9,bloom:2,rays:16,mist:2,maxDpr:1.5,pixels:2.3e6,hdr:true,sea:[96,84]}
 };
 const FXMAX=1200,IDENT=new M4().e,UNITS={uShadow:0,uNoise:1,uSand:2,uWater:3,uTex:4,uScene:4,uB1:5,uB2:6,uRays:7};
 export class Renderer{

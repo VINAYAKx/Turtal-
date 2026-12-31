@@ -3,6 +3,8 @@ import * as E from '../engine/index.js';
 import {isTouch} from '../engine/util.js';
 import {renderer,camera} from './view.js';
 import {G} from './state.js';
+import {env} from './time-of-day.js';
+import {buildSea} from './terrain.js';
 
 export let quality=isTouch?'medium':'high';
 let userQ=false,pixelRatio=1,acc=0,n=0,adaptive=true,pending=null;
@@ -14,7 +16,9 @@ export function resize(){
 export function setQuality(name){
   if(!E.PRESETS[name])return;
   quality=name;pending=null;pixelRatio=Math.min(window.devicePixelRatio||1,E.PRESETS[name].maxDpr);
+  const grid=renderer.q.sea;
   renderer.setQuality(name);resize();
+  if(env.sea&&grid!==renderer.q.sea)buildSea();
   document.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('sel',b.dataset.q===name));
 }
 export function initQuality(){

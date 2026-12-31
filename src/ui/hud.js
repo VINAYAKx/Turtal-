@@ -1,22 +1,15 @@
 /* in-game HUD */
-import * as E from '../engine/index.js';
 import {$,clamp} from '../engine/util.js';
 import {NPC} from '../game/config.js';
 import {G,L,player,tod,distance} from '../game/state.js';
-import {camera} from '../game/view.js';
 import {PH} from '../game/time-of-day.js';
 
-const proj=new E.V3();
 let hudT=0;
 export function updateHud(dt){
-  proj.set(player.x,player.y+.7,player.z).project(camera);
-  const you=$('you'),vis=player.state!=='dead'&&player.state!=='safe'&&proj.z<1;
-  you.style.display=vis?'block':'none';
-  you.style.transform=`translate(${(proj.x+1)/2*window.innerWidth}px,${(1-proj.y)/2*window.innerHeight}px) translate(-50%,-100%)`;
-  hudT-=dt;if(hudT>0)return;hudT=.08;
+  hudT-=dt;if(hudT>0)return;hudT=.1;
   const d=distance(),p=clamp(-player.z/(L-1.3),0,1);
-  $('hp').style.width=$('yhp').style.width=player.hp+'%';$('st').style.width=player.stamina+'%';
-  $('oDist').textContent=d+'m';$('yd').textContent=d+'m to Ocean';$('dist').textContent=d+'m';
+  $('hp').style.width=player.hp+'%';$('st').style.width=player.stamina+'%';
+  $('dist').textContent=d+'m';
   $('oStage').textContent=G.stage;$('oSafe').textContent=G.safe+' / '+(NPC+1);
   $('fill').style.width=$('pin').style.left=(p*100)+'%';
   const ph=Math.round(tod)%4;$('phase').textContent=PH[ph].n;

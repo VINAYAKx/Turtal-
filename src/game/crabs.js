@@ -1,7 +1,7 @@
 /* ghost crabs */
 import * as E from '../engine/index.js';
 import {TAU} from '../engine/math.js';
-import {rand,clamp} from '../engine/util.js';
+import {rand,clamp,lerp} from '../engine/util.js';
 import {SFX} from '../engine/audio.js';
 import {HALF} from './config.js';
 import {G,crabs,turtles} from './state.js';
@@ -60,6 +60,9 @@ export function makeCrab(){
   }
   g.scale.set(1.15,1.15,1.15);scene.add(g);
   return{g,legs,claws};
+}
+export function syncCrabs(a){
+  for(let i=0;i<crabs.length;i++){const c=crabs[i],x=lerp(c.px,c.x,a);c.g.position.set(x,groundY(x,c.z),c.z);}
 }
 export function updateCrabs(dt){
   for(const c of crabs){

@@ -2,15 +2,16 @@
 import {rand,lerp} from '../engine/util.js';
 import {SFX} from '../engine/audio.js';
 import {HALF,NPC} from './config.js';
-import {G,L,crabs,eagles,player,tod,todSel,setLength,setTurtles,setCrabs,setEagles,setTod,distance} from './state.js';
-import {scene,camera} from './view.js';
+import {G,L,crabs,eagles,player,tod,todSel,setLength,setTurtles,setCrabs,setEagles,setTod,distance,snapshot} from './state.js';
+import {scene} from './view.js';
+import {resetCamera} from './camera.js';
 import {groundY} from './terrain.js';
 import {buildLevel} from './level.js';
 import {newTurtle,updateTurtles} from './turtles.js';
 import {makeCrab,updateCrabs} from './crabs.js';
 import {makeEagle,updateEagles} from './eagles.js';
 import {resetBlasts,updateBlasts} from './sand-blasts.js';
-import {updateFx,clearFx} from './particles.js';
+import {clearFx} from './particles.js';
 import {clearInput} from './input.js';
 import {applyPendingQuality} from './quality.js';
 import {show,showStageClear,showGameOver} from '../ui/menus.js';
@@ -32,16 +33,17 @@ export function initStage(stage,hp){
   setEagles(flock);
   resetBlasts();clearFx();
   if(todSel<0)setTod((stage-1)%4);
-  camera.position.set(0,groundY(0,0)+2.7,4.5);
+  resetCamera();snapshot();
   clearInput();show(null);
 }
 export function update(dt){
+  snapshot();
   G.clock+=dt;
   if(G.mode==='title'){updateEagles(dt);return;}
   if(G.mode==='paused'||G.mode==='clear'||G.mode==='over')return;
   G.t+=dt;
   if(todSel<0)setTod((tod+dt/45)%4);
-  updateTurtles(dt);updateCrabs(dt);updateEagles(dt);updateBlasts(dt);updateFx(dt);
+  updateTurtles(dt);updateCrabs(dt);updateEagles(dt);updateBlasts(dt);
   if(G.mode==='play'&&player.state==='dead'){G.mode='dying';G.endT=1.2;SFX.lose();}
   if(G.mode==='clearing'){G.endT-=dt;if(G.endT<=0){
     G.mode='clear';

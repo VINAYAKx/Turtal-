@@ -9,5 +9,11 @@ export const setCrabs=list=>{crabs=list;};
 export const setEagles=list=>{eagles=list;};
 export const setTod=v=>{tod=v;};
 export const chooseTod=v=>{todSel=v;tod=v<0?0:v;};
+/* where everything stood before the current simulation step, for interpolated rendering */
+export function snapshot(){
+  for(let i=0;i<turtles.length;i++){const t=turtles[i];t.px=t.x;t.py=t.y;t.pz=t.z;t.pspin=t.spin;}
+  for(let i=0;i<crabs.length;i++)crabs[i].px=crabs[i].x;
+  for(let i=0;i<eagles.length;i++){const e=eagles[i];e.px=e.x;e.py=e.y;e.pz=e.z;}
+}
 /* metres left between the player and the surf */
 export const distance=()=>Math.max(0,Math.ceil(player.z+L-1.3));
