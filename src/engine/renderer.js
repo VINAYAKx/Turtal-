@@ -8,17 +8,18 @@ import {SEA_VS,SEA_FS} from './shaders/sea.js';
 import {FX_VS,FX_FS} from './shaders/fx.js';
 import {POST_VS,BRIGHT_FS,BLUR_FS,RAYS_FS,COMP_FS} from './shaders/post.js';
 
+/* mobile-safe presets; no multisampling anywhere, half-float targets on high only */
 export const PRESETS={
-  low:{shadow:1024,taps:8,msaa:0,bloom:0,rays:0,mist:0,cap:1,pixels:1.2e6},
-  high:{shadow:2048,taps:16,msaa:4,bloom:2,rays:24,mist:4,cap:1.5,pixels:2.3e6},
-  ultra:{shadow:4096,taps:16,msaa:4,bloom:3,rays:48,mist:8,cap:2,pixels:4.2e6}
+  low:{shadow:512,taps:4,bloom:0,rays:0,mist:0,maxDpr:1,pixels:1.2e6,hdr:false},
+  medium:{shadow:1024,taps:8,bloom:1,rays:0,mist:0,maxDpr:1.25,pixels:1.8e6,hdr:false},
+  high:{shadow:1536,taps:9,bloom:2,rays:16,mist:2,maxDpr:1.5,pixels:2.3e6,hdr:true}
 };
-const FXMAX=1200,IDENT=new M4().e,UNITS={uShadow:0,uNoise:1,uSand:2,uWater:3,uTex:4,uScene:4,uB1:5,uB2:6,uB3:7,uRays:8};
+const FXMAX=1200,IDENT=new M4().e,UNITS={uShadow:0,uNoise:1,uSand:2,uWater:3,uTex:4,uScene:4,uB1:5,uB2:6,uRays:7};
 export class Renderer{
   constructor(canvas){
     const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance'});
     if(!gl)throw new Error('WebGL 2 is not available in this browser.');
-    Object.assign(this,{gl,canvas,ratio:1,q:PRESETS.high,lost:false,holders:new Set(),opaque:[],ao:[],decals:[],nO:0,nA:0,nD:0,nfx:0,T:null,shadow:null,onLost:null,onRestored:null});
+    Object.assign(this,{gl,canvas,ratio:1,q:PRESETS.high,lost:false,holders:new Set(),opaque:[],ao:[],decals:[],nO:0,nA:0,nD:0,nfx:0,T:null,shadow:null,hdr:false,canHdr:false,onLost:null,onRestored:null,onError:null});
     this.fx=new Float32Array(FXMAX*10);this.sorted=new Float32Array(FXMAX*10);this.keys=new Uint8Array(FXMAX);this.bins=new Int32Array(256);this.s1=new Float32Array(1);this.s3=new Float32Array(3);this.s4=new Float32Array(4);
     for(const k of['vp','lv','lp','lvp'])this[k]=new Float32Array(16);
     for(const k of['right','up','fwd','v3','lightView','rayCol'])this[k]=new Float32Array(3);
@@ -26,25 +27,40 @@ export class Renderer{
     [0,9,4,13,2,11,6,15,1,8,5,12,3,10,7,14].forEach((k,i)=>{const r=Math.sqrt((k+.5)/16),a=k*2.39996323;this.poisson[i*2]=r*Math.cos(a);this.poisson[i*2+1]=r*Math.sin(a)});
     this.texels=[noiseTexels(),sandTexels(),waterTexels()];
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.lost=true;if(this.onLost)this.onLost()});
-    canvas.addEventListener('webglcontextrestored',()=>{this.init();this.lost=false;if(this.onRestored)this.onRestored()});
+    canvas.addEventListener('webglcontextrestored',()=>{
+      try{this.init()}catch(e){if(this.onError)this.onError(e);return}
+      this.lost=false;if(this.onRestored)this.onRestored();
+    });
     this.init();
   }
   init(){
     const gl=this.gl;
     for(const h of this.holders){h.gpu=null;h.kill=null}this.holders.clear();this.T=null;this.shadow=null;
-    this.hdr=!window.__FORCE_LDR&&!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'));
+    this.canHdr=this.probeHdr();this.hdr=this.canHdr&&this.q.hdr;
     this.aniso=gl.getExtension('EXT_texture_filter_anisotropic');
     this.main=this.prog(MAIN_VS,MAIN_FS);this.depth=this.prog(DEPTH_VS,DEPTH_FS);this.sky=this.prog(SKY_VS,SKY_FS);this.sea=this.prog(SEA_VS,SEA_FS);
     this.part=this.prog(FX_VS,FX_FS);this.bright=this.prog(POST_VS,BRIGHT_FS);this.blur=this.prog(POST_VS,BLUR_FS);this.rays=this.prog(POST_VS,RAYS_FS);this.comp=this.prog(POST_VS,COMP_FS);
     gl.vertexAttrib4f(3,1,0,0,0);gl.vertexAttrib4f(4,0,1,0,0);gl.vertexAttrib4f(5,0,0,1,0);gl.vertexAttrib4f(6,0,0,0,1);gl.vertexAttrib3f(7,1,1,1);
     this.texels.forEach((d,i)=>this.texture(d,i+1,256));
     this.black=this.texture(new Uint8Array([0,0,0,255]),8,1);
-    this.emptyVao=gl.createVertexArray();this.inval=[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT];
+    this.emptyVao=gl.createVertexArray();this.inval=[gl.DEPTH_ATTACHMENT];
     this.fxVao=gl.createVertexArray();gl.bindVertexArray(this.fxVao);this.fxBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.fxBuf);
     gl.bufferData(gl.ARRAY_BUFFER,this.sorted.byteLength,gl.STREAM_DRAW);
     for(const[l,n,o]of[[0,4,0],[1,4,16],[2,2,32]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,40,o);gl.vertexAttribDivisor(l,1)}
     gl.bindVertexArray(null);
     this.makeShadow();
+  }
+  /* half-float targets only after the extension passes a live framebuffer completeness check */
+  probeHdr(){
+    const gl=this.gl;
+    if(import.meta.env.DEV&&window.__FORCE_LDR)return false;
+    if(!gl.getExtension('EXT_color_buffer_float'))return false;
+    const t=gl.createTexture(),f=gl.createFramebuffer();this.bind(4,t);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,4,4,0,gl.RGBA,gl.HALF_FLOAT,null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+    const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);gl.deleteTexture(t);
+    return ok;
   }
   prog(vs,fs){
     const gl=this.gl,p=gl.createProgram(),sh=[];
@@ -76,21 +92,11 @@ export class Renderer{
     const gl=this.gl,q=this.q;
     if(this.T&&this.T.w===w&&this.T.h===h&&this.T.q===q)return this.T;
     this.freeTargets();
-    const fmt=this.hdr?gl.RGBA16F:gl.RGBA8,T={w,h,q,rb:[],bloom:[],msaa:null,rays:null,scene:this.colorTarget(w,h),draw:null};
-    const rbo=(f,samples)=>{const r=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,r);
-      if(samples)gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,f,w,h);else gl.renderbufferStorage(gl.RENDERBUFFER,f,w,h);T.rb.push(r);return r};
-    const s=q.msaa?gl.getInternalformatParameter(gl.RENDERBUFFER,fmt,gl.SAMPLES):null,samples=s&&s.length?Math.min(q.msaa,s[0]):0;
-    if(samples>1){
-      const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,rbo(fmt,samples));
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rbo(gl.DEPTH_COMPONENT24,samples));
-      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE)T.msaa=T.draw=f;else gl.deleteFramebuffer(f);
-    }
-    if(!T.draw){
-      gl.bindFramebuffer(gl.FRAMEBUFFER,T.scene.f);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rbo(gl.DEPTH_COMPONENT24,0));T.draw=T.scene.f;
-    }
+    const T={w,h,q,bloom:[],rays:null,scene:this.colorTarget(w,h),depth:gl.createRenderbuffer()};
+    gl.bindRenderbuffer(gl.RENDERBUFFER,T.depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,T.depth);
     this.T=T;
-    if(this.hdr&&!gl.isContextLost()&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){this.hdr=false;this.freeTargets();return this.targets(w,h)}
+    if(this.hdr&&!gl.isContextLost()&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){this.hdr=this.canHdr=false;this.freeTargets();return this.targets(w,h)}
     for(let i=0;i<q.bloom;i++){const bw=Math.max(1,w>>(i+1)),bh=Math.max(1,h>>(i+1));T.bloom.push([this.colorTarget(bw,bh),this.colorTarget(bw,bh)])}
     if(q.rays)T.rays=this.colorTarget(Math.max(1,w>>2),Math.max(1,h>>2));
     return T;
@@ -98,7 +104,7 @@ export class Renderer{
   freeTargets(){
     const gl=this.gl,T=this.T;if(!T)return;
     const del=c=>{gl.deleteTexture(c.t);gl.deleteFramebuffer(c.f)};
-    del(T.scene);if(T.msaa)gl.deleteFramebuffer(T.msaa);T.rb.forEach(r=>gl.deleteRenderbuffer(r));T.bloom.forEach(p=>p.forEach(del));if(T.rays)del(T.rays);
+    del(T.scene);gl.deleteRenderbuffer(T.depth);T.bloom.forEach(p=>p.forEach(del));if(T.rays)del(T.rays);
     this.T=null;
   }
   makeShadow(){
@@ -111,7 +117,7 @@ export class Renderer{
     const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0);
     this.shadow={t,f,size};
   }
-  setQuality(name){this.q=PRESETS[name]||PRESETS.high;if(!this.lost)this.makeShadow()}
+  setQuality(name){this.q=PRESETS[name]||PRESETS.medium;this.hdr=this.canHdr&&this.q.hdr;if(!this.lost)this.makeShadow()}
   setSize(w,h){
     const r=Math.max(.3,Math.min(this.ratio,Math.sqrt(this.q.pixels/(w*h))));
     this.canvas.width=Math.max(1,Math.round(w*r));this.canvas.height=Math.max(1,Math.round(h*r));this.canvas.style.width=w+'px';this.canvas.style.height=h+'px';
@@ -189,7 +195,7 @@ export class Renderer{
     for(let i=0;i<this.nO;i++){const m=this.opaque[i];if(m.material.cast){gl.uniform1i(d.uKind,m.material.kind);this.draw(m,d)}}
     gl.disable(gl.POLYGON_OFFSET_FILL);
     /* ---- opaque PBR ---- */
-    gl.bindFramebuffer(gl.FRAMEBUFFER,T.draw);gl.viewport(0,0,W,H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,T.scene.f);gl.viewport(0,0,W,H);
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     this.bind(0,this.shadow.t);
     let u=this.main.u;gl.useProgram(this.main.p);this.common(u,cam,env);
@@ -234,13 +240,9 @@ export class Renderer{
       gl.bindVertexArray(this.fxVao);gl.bindBuffer(gl.ARRAY_BUFFER,this.fxBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,this.sorted,0,n*10);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);this.nfx=0;
     }
-    /* ---- resolve ---- */
+    /* ---- post: scene depth is finished with ---- */
     gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
-    if(T.msaa){
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.msaa);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.scene.f);
-      gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
-      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,this.inval);
-    }
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER,this.inval);
     this.post(T,env,cam,tn,enc);
   }
   quad(target,w,h){const gl=this.gl;gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w,h);gl.drawArrays(gl.TRIANGLES,0,3)}
@@ -270,8 +272,8 @@ export class Renderer{
       }
     }
     const u=this.comp.u,B=T.bloom;gl.useProgram(this.comp.p);
-    this.bind(4,T.scene.t);this.bind(5,B.length?B[0][0].t:this.black);this.bind(6,B.length>1?B[1][0].t:this.black);this.bind(7,B.length>2?B[2][0].t:this.black);
-    this.bind(8,rays>0?T.rays.t:this.black);
+    this.bind(4,T.scene.t);this.bind(5,B.length?B[0][0].t:this.black);this.bind(6,B.length>1?B[1][0].t:this.black);
+    this.bind(7,rays>0?T.rays.t:this.black);
     gl.uniform1f(u.uExp,env.exposure);gl.uniform1f(u.uEnc,enc);gl.uniform1f(u.uBloom,B.length);
     const rc=this.rayCol;rc[0]=env.glow[0]*rays;rc[1]=env.glow[1]*rays;rc[2]=env.glow[2]*rays;gl.uniform3fv(u.uRayCol,rc);
     this.quad(null,this.canvas.width,this.canvas.height);

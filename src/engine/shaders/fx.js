@@ -25,7 +25,7 @@ void main(){
     a*=1.-smoothstep(.42,1.,r+(n1.r-.5)*.95+(n2.g-.5)*.5);
     a*=smoothstep(-.12,.22,vW.y-max((vW.z-uShore)*.045,0.));
     vec3 nn=normalize(vec3(vU+(vec2(n1.g,n2.r)-.5)*1.5,sqrt(max(1.-r*r,.06))));
-    float l=clamp(dot(nn,uLightView)*.6+.42,0.,1.),mu=max(dot(normalize(vW-uCam),uSunPos),0.);
+    float l=clamp(dot(nn,uLightView)*.6+.42,0.,1.),mu=clamp(dot(normalize(vW-uCam),uSunPos),0.,1.);
     lit=(col*(uSkyAmb*1.15+uGndAmb*.6+uSunCol*(.2+l*.6))+col*uSunCol*pow(mu,6.)*(1.-a*.6)*1.3)*(.82+.36*n2.b);
   }else{
     float an=vSeed*2.399,cs=cos(an),sn=sin(an);vec2 p=mat2(cs,-sn,sn,cs)*vU;p.y*=1.7;

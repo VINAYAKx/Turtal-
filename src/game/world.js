@@ -12,9 +12,11 @@ import {makeEagle,updateEagles} from './eagles.js';
 import {resetBlasts,updateBlasts} from './sand-blasts.js';
 import {updateFx,clearFx} from './particles.js';
 import {clearInput} from './input.js';
+import {applyPendingQuality} from './quality.js';
 import {show,showStageClear,showGameOver} from '../ui/menus.js';
 
 export function initStage(stage,hp){
+  applyPendingQuality();
   G.stage=stage;setLength(Math.min(40+(stage-1)*10,90));
   Object.assign(G,{t:0,safe:0,lost:0,shake:0,endT:0,eagleT:4,blastT:3,mode:'play'});
   buildLevel();

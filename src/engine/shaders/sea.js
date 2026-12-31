@@ -40,7 +40,8 @@ void main(){
   vec2 sl=(ra*.6+rb*.42)*(.4+.6*smoothstep(-2.,3.,d))/(1.+dist*.01);
   vec3 n=normalize(n0+vec3(-sl.x,0.,-sl.y));
   float nv=dot(n,V);
-  if(nv<.03){n=normalize(n+V*(.03-nv));nv=max(dot(n,V),.03);}
+  if(nv<.03){n=normalize(n+V*(.03-nv));nv=dot(n,V);}
+  nv=clamp(nv,.002,1.);
   /* dielectric Fresnel reflection of sky and clouds */
   vec3 R=reflect(-V,n);R=normalize(vec3(R.x,abs(R.y)+.012,R.z));
   vec4 cd=clouds(R);vec3 refl=mix(skyGrad(R),cd.rgb,cd.a);
@@ -57,9 +58,9 @@ void main(){
   float back=pow(clamp(dot(-uSunDir,V),0.,1.),3.);
   body+=vec3(.012,.34,.23)*uSunCol*vCrest*(.07+.55*back)*clamp(disp.y*1.6,0.,1.);
   /* sun or moon glitter */
-  vec3 H=normalize(uSunDir+V);
-  float rough=mix(.1,.3,smoothstep(12.,160.,dist)),a=rough*rough,nl=max(dot(n,uSunDir),0.);
-  float spec=min(D_ggx(max(dot(n,H),0.),a)*V_smith(nv,max(nl,.001),a),250.)*(.02+.98*pow(1.-max(dot(V,H),0.),5.))*nl;
+  vec3 H=(uSunDir+V)/max(length(uSunDir+V),1e-4);
+  float rough=mix(.1,.3,smoothstep(12.,160.,dist)),a=rough*rough,nl=clamp(dot(n,uSunDir),0.,1.);
+  float spec=min(D_ggx(clamp(dot(n,H),0.,1.),a)*V_smith(nv,max(nl,.001),a),250.)*(.02+.98*pow(1.-clamp(dot(V,H),0.,1.),5.))*nl;
   float op=clamp(.1+.9*smoothstep(-2.2,2.6,d),0.,1.);
   vec3 C=mix(body,refl,F)*op+refl*F*(1.-op)+uSunCol*spec*clamp(op+.4,0.,1.);
   float A=op+(1.-op)*F;

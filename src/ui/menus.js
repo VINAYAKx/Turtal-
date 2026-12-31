@@ -3,6 +3,7 @@ import {$} from '../engine/util.js';
 import {muted,setMute} from '../engine/audio.js';
 import {G} from '../game/state.js';
 import {clearInput} from '../game/input.js';
+import {applyPendingQuality} from '../game/quality.js';
 
 export function show(id){
   ['title','pause','clear','over'].forEach(k=>$(k).classList.toggle('on',k===id));
@@ -10,7 +11,7 @@ export function show(id){
   $('hud').style.display=inGame?'block':'none';$('btns').style.display=inGame?'flex':'none';
 }
 export function togglePause(){
-  if(G.mode==='play'){G.mode='paused';clearInput();show('pause');}
+  if(G.mode==='play'){G.mode='paused';clearInput();applyPendingQuality();show('pause');}
   else if(G.mode==='paused'){G.mode='play';show(null);}
 }
 export function toTitle(){G.mode='title';clearInput();show('title');}

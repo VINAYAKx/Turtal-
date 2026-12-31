@@ -12,7 +12,7 @@ void main(){
     vec2 jit=vec2(hash21(cell+1.3),hash21(cell+7.7))-.5;
     float star=step(.972,h)*(1.-smoothstep(.04,.24,length(fract(s)-.5-jit*.45)));
     c+=uStars*up*star*(.7+.3*sin(uTime*2.5+h*900.))*(h-.972)*70.*vec3(.82,.87,1.);
-    float band=exp(-pow(dot(d,vec3(.55,.62,.56))*4.2,2.));
+    float bx=dot(d,vec3(.55,.62,.56))*4.2,band=exp(-bx*bx); /* pow() of a negative base is undefined */
     c+=uStars*up*band*textureLod(uNoise,s*vec2(.0042,.007),1.).r*vec3(.07,.09,.16);
   }
   c+=uDisc*smoothstep(.99972,.99984,dot(d,uSunPos))*smoothstep(-.02,.01,uSunPos.y);

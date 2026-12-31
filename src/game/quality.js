@@ -1,9 +1,11 @@
 /* graphics presets: resolution, effects and the automatic step down */
 import * as E from '../engine/index.js';
+import {isTouch} from '../engine/util.js';
 import {renderer,camera} from './view.js';
+import {G} from './state.js';
 
-export let quality='high';
-let userQ=false,pixelRatio=1,acc=0,n=0,adaptive=true;
+export let quality=isTouch?'medium':'high';
+let userQ=false,pixelRatio=1,acc=0,n=0,adaptive=true,pending=null;
 
 export function resize(){
   const w=window.innerWidth||1,h=window.innerHeight||1;
@@ -11,7 +13,7 @@ export function resize(){
 }
 export function setQuality(name){
   if(!E.PRESETS[name])return;
-  quality=name;pixelRatio=Math.min(window.devicePixelRatio||1,E.PRESETS[name].cap);
+  quality=name;pending=null;pixelRatio=Math.min(window.devicePixelRatio||1,E.PRESETS[name].maxDpr);
   renderer.setQuality(name);resize();
   document.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('sel',b.dataset.q===name));
 }
@@ -24,15 +26,13 @@ export function pickQuality(name){
   setQuality(name);
 }
 export const setAdaptive=v=>{adaptive=v;};
-/* a device that cannot hold ~45 fps loses resolution first, then effects */
+/* Nothing is resized or reallocated during play (that flashes black): below ~26 fps a
+   lower preset is only queued, so 30 fps Low Power Mode devices are left alone. */
 export function adapt(raw){
-  if(!adaptive||raw>.25)return;
-  acc+=raw;n++;
-  if(n<90)return;
-  if(acc/n>.022){
-    if(pixelRatio>1){pixelRatio=Math.max(1,pixelRatio-.25);resize();}
-    else if(!userQ&&quality!=='low')setQuality('low');
-    else if(pixelRatio>.6){pixelRatio=Math.max(.6,pixelRatio-.15);resize();}
-  }
-  acc=0;n=0;
+  if(!adaptive||userQ||G.mode!=='play'||raw>.25)return;
+  acc+=raw;if(++n<90)return;
+  if(acc/n>.038&&quality!=='low')pending=quality==='high'?'medium':'low';
+  acc=n=0;
 }
+/* called between stages and when the pause card opens */
+export function applyPendingQuality(){if(pending)setQuality(pending);}

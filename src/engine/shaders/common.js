@@ -8,13 +8,15 @@ uniform sampler2D uNoise;
 float hash21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec4 nz(vec2 p){return texture(uNoise,p);}
 float surfEdge(float x,float t){return uShore+1.9+1.6*sin(t*1.35)+.35*sin(x*.45+t*.9)+.15*sin(x*1.6-t*2.);}
-vec4 enc(vec3 c,float a){c=max(c,vec3(0.));return uEnc>.5?vec4(sqrt(c*.25),a):vec4(c,a);}
+/* nothing non-finite or unbounded reaches a render target, so bloom cannot smear it */
+vec3 safe(vec3 c){if(any(isnan(c)))c=vec3(0.);return min(max(c,vec3(0.0)),vec3(12.0));}
+vec4 enc(vec3 c,float a){c=safe(c);return uEnc>.5?vec4(sqrt(c*.25),a):vec4(c,a);}
 vec3 skyGrad(vec3 d){
   float y=clamp(d.y,0.,1.);
   vec3 c=mix(uHor,uZen,pow(y,.5));
-  float mu=max(dot(d,uSunPos),0.);
+  float mu=clamp(dot(d,uSunPos),0.,1.);
   c+=uGlow*(pow(mu,6.)*.22+pow(mu,48.)*.45)*(1.-.6*y);
-  c+=uMoonGlow*pow(max(dot(d,uMoonPos),0.),70.);
+  c+=uMoonGlow*pow(clamp(dot(d,uMoonPos),0.,1.),70.);
   return c;
 }
 vec4 clouds(vec3 d){
@@ -23,7 +25,7 @@ vec4 clouds(vec3 d){
   float f=nz(p*vec2(1.,1.7)).r*.6+nz(p*vec2(3.1,4.3)+.37).g*.28+nz(p*9.7+.11).r*.12;
   float f2=nz(s*vec2(1.,1.7)).r*.6+nz(s*vec2(3.1,4.3)+.37).g*.28+nz(s*9.7+.11).r*.12;
   float a=smoothstep(uCover,uCover+.2,f)*smoothstep(.004,.1,d.y);
-  float lit=clamp(.55+(f-f2)*5.,0.,1.),mu=max(dot(d,uSunPos),0.);
+  float lit=clamp(.55+(f-f2)*5.,0.,1.),mu=clamp(dot(d,uSunPos),0.,1.);
   vec3 c=mix(uCloudDark,uCloudLit,lit)+uGlow*pow(mu,9.)*(1.-a*.75)*.7;
   float ci=smoothstep(.55,.9,nz(p*vec2(.7,5.5)+.7).g)*.3*smoothstep(.04,.3,d.y);
   c=mix(c,uCloudLit,ci*(1.-a));
@@ -35,7 +37,7 @@ vec3 atmos(vec3 c,vec3 wp){
   float k=.35,y0=max(uCam.y,0.),y1=max(wp.y,0.),dy=y1-y0,e0=exp(-k*y0);
   float hd=abs(dy)>.02?(e0-exp(-k*y1))/(k*dy):e0;
   float od=max(dist-7.,0.)*(uFog.x+uFog.y*hd);
-  float mu=max(dot(d,uSunPos),0.);
+  float mu=clamp(dot(d,uSunPos),0.,1.);
   vec3 fc=skyGrad(normalize(vec3(d.x,max(d.y,0.)*.25+.02,d.z)))+uGlow*pow(mu,10.)*.18;
   c=mix(c,fc,1.-exp(-od));
   float sz=uShore+.5,t0=0.,t1=dist;

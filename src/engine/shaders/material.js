@@ -41,7 +41,7 @@ void main(){
   }
   float dist=length(uCam-vW);
   vec3 V=(uCam-vW)/max(dist,1e-4);
-  vec3 gn=normalize(vN);if(!gl_FrontFacing)gn=-gn;
+  vec3 gn=vN/max(length(vN),1e-6);if(!gl_FrontFacing)gn=-gn;
   vec3 n=gn,alb=vC*uColor*vT; /* sRGB until the end of this block */
   float rough=uMat.x,metal=uMat.y,sss=uMat.z,ao=1.,bh=0.,bk=0.,wet=0.,spark=0.,foam=0.;
   if(uKind==1){
@@ -130,7 +130,7 @@ void main(){
     bh=-trk*.022+(nz(p*.31+.6).g-.5)*.05*dry+peb*.012;bk=1.;
     vec2 cell=floor(p*55.);
     vec3 fn=normalize(vec3((hash21(cell)-.5)*1.2,.7,(hash21(cell+37.1)-.5)*1.2));
-    spark=step(.91,hash21(cell+11.7))*pow(max(dot(reflect(-V,fn),uSunDir),0.),240.)*dry*(1.-smoothstep(5.,15.,dist))*(1.-foam);
+    spark=step(.91,hash21(cell+11.7))*pow(clamp(dot(reflect(-V,fn),uSunDir),0.,1.),240.)*dry*(1.-smoothstep(5.,15.,dist))*(1.-foam);
   }else if(uKind==5){
     /* feathers */
     if(uShape==1&&!gl_FrontFacing&&vO.z<.16+sin(abs(vO.x)*11.)*.045&&abs(vO.x)<1.75)alb=vec3(.92,.90,.86);
@@ -199,10 +199,10 @@ void main(){
   /* ---- lighting (linear) ---- */
   n=bump(n,bh,bk);
   alb=pow(max(alb,vec3(0.)),vec3(2.2));
-  vec3 L=uSunDir,H=normalize(L+V);
-  float nl=dot(n,L),nv=clamp(abs(dot(n,V)),.002,1.),cl=max(nl,0.);
+  vec3 L=uSunDir,H=(L+V)/max(length(L+V),1e-4);
+  float nl=clamp(dot(n,L),-1.,1.),nv=clamp(dot(n,V),.002,1.),cl=max(nl,0.);
   float sh=shadow(vW,gn),wrap=.35*sss,dl=clamp((nl+wrap)/(1.+wrap),0.,1.);
-  float nh=max(dot(n,H),0.),vh=max(dot(V,H),0.),al=max(rough*rough,.012);
+  float nh=clamp(dot(n,H),0.,1.),vh=clamp(dot(V,H),0.,1.),al=max(rough*rough,.012);
   vec3 f0=mix(vec3(.04),alb,metal),F=f0+(1.-f0)*pow(1.-vh,5.);
   vec3 spec=F*min(D_ggx(nh,al)*V_smith(nv,cl,al),60.)*cl;
   vec3 dif=alb*(1.-metal);
@@ -230,7 +230,7 @@ void main(){
     vec3 Rw=reflect(-V,nw);Rw=normalize(vec3(Rw.x,abs(Rw.y)+.01,Rw.z));
     vec4 cd=clouds(Rw);
     c=mix(c,mix(skyGrad(Rw),cd.rgb,cd.a),(.025+.975*pow(1.-nvw,5.))*film*.95);
-    c+=uSunCol*min(D_ggx(max(dot(nw,H),0.),.045),40.)*.05*film*sh;
+    c+=uSunCol*min(D_ggx(clamp(dot(nw,H),0.,1.),.045),40.)*.05*film*sh;
     c+=uSunCol*spark*9.*sh;
   }
   o=enc(atmos(c,vW),0.);

@@ -26,6 +26,7 @@ function boot(){
 
   renderer.onLost=()=>{if(G.mode==='play')togglePause();$('lost').classList.add('on');};
   renderer.onRestored=()=>{$('lost').classList.remove('on');resize();};
+  renderer.onError=e=>{$('lost').classList.remove('on');window.showError(e.message);};
 
   initStage(1,100);G.mode='title';show('title');
   startLoop();
