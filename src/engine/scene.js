@@ -17,9 +17,9 @@ export class Material{
 }
 export class Mesh extends Node{constructor(geometry,material){super();this.geometry=geometry;this.material=material}}
 export class Instanced extends Mesh{
-  constructor(g,m,n){super(g,m);this.count=n;this.mats=new Float32Array(n*16);this.cols=new Float32Array(n*3).fill(1);this.dirty=true;this.gpu=null;this.kill=null}
+  constructor(g,m,n){super(g,m);this.count=n;this.mats=new Float32Array(n*16);this.cols=new Float32Array(n*3).fill(1);this.dirty=true;this.colsDirty=false;this.gpu=null;this.kill=null}
   setMatrixAt(i,m){this.mats.set(m.e,i*16);this.dirty=true}
-  setColorAt(i,c){const o=i*3;this.cols[o]=c.r;this.cols[o+1]=c.g;this.cols[o+2]=c.b;this.dirty=true}
+  setColorAt(i,c){const o=i*3;this.cols[o]=c.r;this.cols[o+1]=c.g;this.cols[o+2]=c.b;this.colsDirty=true}
 }
 export class Camera{
   constructor(){this.position=new V3();this.view=new Float32Array(16);this.proj=new Float32Array(16);this.target=new V3(0,0,-1);this.fov=55;this.aspect=1}

@@ -129,10 +129,10 @@ export class Renderer{
     const buf=(data,usage)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,usage||gl.STATIC_DRAW);bufs.push(b);return b};
     const at=(loc,size,stride,off,div)=>{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,stride,off);if(div)gl.vertexAttribDivisor(loc,div)};
     buf(g.pos);at(0,3,0,0);buf(g.nor);at(1,3,0,0);buf(g.col||new Float32Array(g.count*3).fill(1));at(2,3,0,0);
-    let mb=null;
-    if(inst){mb=buf(mesh.mats,gl.DYNAMIC_DRAW);for(let i=0;i<4;i++)at(3+i,4,64,i*16,1);buf(mesh.cols);at(7,3,0,0,1)}
+    let mb=null,cb=null;
+    if(inst){mb=buf(mesh.mats,gl.DYNAMIC_DRAW);for(let i=0;i<4;i++)at(3+i,4,64,i*16,1);cb=buf(mesh.cols,gl.DYNAMIC_DRAW);at(7,3,0,0,1);mesh.colsDirty=false}
     gl.bindVertexArray(null);
-    holder.gpu={vao,mb};this.holders.add(holder);
+    holder.gpu={vao,mb,cb};this.holders.add(holder);
     holder.kill=()=>{gl.deleteVertexArray(vao);bufs.forEach(b=>gl.deleteBuffer(b));holder.gpu=null;holder.kill=null;this.holders.delete(holder)};
     return holder.gpu;
   }
@@ -147,6 +147,7 @@ export class Renderer{
     const gl=this.gl,h=this.vao(m);gl.bindVertexArray(h.vao);gl.uniformMatrix4fv(u.uModel,false,m.world);
     if(m instanceof Instanced){
       if(m.dirty){gl.bindBuffer(gl.ARRAY_BUFFER,h.mb);gl.bufferSubData(gl.ARRAY_BUFFER,0,m.mats);m.dirty=false}
+      if(m.colsDirty){gl.bindBuffer(gl.ARRAY_BUFFER,h.cb);gl.bufferSubData(gl.ARRAY_BUFFER,0,m.cols);m.colsDirty=false}
       gl.drawArraysInstanced(gl.TRIANGLES,0,m.geometry.count,m.count);
     }else gl.drawArrays(gl.TRIANGLES,0,m.geometry.count);
   }

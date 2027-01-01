@@ -4,9 +4,9 @@ import {suspendAudio,resumeAudio} from '../engine/audio.js';
 import {G} from './state.js';
 
 export const keys={};
-let dashReq=false,joyX=0,joyY=0,touchTuck=false,touchOn=false;
+let dashReq=false,joyX=0,joyY=0,touchTuck=false,touchOn=false,joyId=null;
 const move={ix:0,iz:0,tuck:false,dash:false};
-export function clearInput(){for(const k in keys)delete keys[k];dashReq=false;joyX=joyY=0;touchTuck=false;$('knob').style.transform='';}
+export function clearInput(){for(const k in keys)delete keys[k];dashReq=false;joyX=joyY=0;joyId=null;touchTuck=false;$('knob').style.transform='';}
 /* movement for one simulation step; a dash press is consumed once */
 export function readInput(){
   move.ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyX;
@@ -17,7 +17,6 @@ export function readInput(){
 }
 function setTouch(v){touchOn=v;$('touch').style.display=v?'block':'none';}
 export const toggleTouch=()=>setTouch(!touchOn);
-let joyId=null;
 function joyMove(e){
   const r=$('joy').getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/45,y=(e.clientY-r.top-r.height/2)/45;
   const m=Math.hypot(x,y);if(m>1){x/=m;y/=m;}joyX=x;joyY=y;$('knob').style.transform=`translate(${x*38}px,${y*38}px)`;

@@ -129,18 +129,22 @@ export function updateTurtles(dt){
 /* ---------- render sync ---------- */
 const base=new E.Node(),part=new E.Node(),turtleBlob=new E.Node(),M=new E.M4();
 export function syncTurtles(a,time){
+  /* the swarm idles on the title screen: drawing only, so START RUN has nothing to undo */
+  const idle=G.mode==='title',amp=idle?.45:1;
   for(const t of turtles){
     const shown=t.state!=='dead'&&t.state!=='safe'&&t.state!=='wait';
     if(!shown){if(t.culled)continue;t.culled=true;}else t.culled=false; /* hidden ones are written once */
-    const air=t.state!=='walk', gait=t.moving&&!air?time*(t.dashT>0?22:12)+t.phase:air?time*18:t.phase;
+    const air=t.state!=='walk', go=!air&&(idle||t.moving);
+    const gait=air?time*18:go?time*(idle?4:t.dashT>0?22:12)+t.phase:t.phase;
     const s=shown?t.scale:0,x=lerp(t.px,t.x,a),y=lerp(t.py,t.y,a),z=lerp(t.pz,t.z,a),spin=lerp(t.pspin,t.spin,a);
-    base.position.set(x,y+(t.moving&&!air?Math.abs(Math.sin(gait))*.05:0)-(t.tuck?.06:0),z);
-    base.rotation.set(t.state==='tumble'?spin:0,t.yaw,t.state==='tumble'?spin*.6:t.moving?Math.sin(gait)*.07:0);
+    base.position.set(x,y+(go?Math.abs(Math.sin(gait))*.05*amp:0)-(t.tuck?.06:0),z);
+    base.rotation.set(t.state==='tumble'?spin:0,t.yaw,t.state==='tumble'?spin*.6:go?Math.sin(gait)*.07*amp:0);
     base.scale.set(s,s,s);base.updateMatrix();
     for(let j=0;j<7;j++){
       const q=PART_POS[j===6?1:j];part.position.set(q[0],q[1],q[2]);part.rotation.set(0,0,0);let k=1;
       if((j===1||j===6)&&t.tuck){part.position.z+=.17;part.position.y-=.05;k=.75;}
-      if(j>1&&j<6){const side=j%2?1:-1,ph=gait+(j===3||j===4?Math.PI:0);part.rotation.set(0,side*Math.sin(ph)*(j<4?.55:.35),side*Math.max(0,Math.cos(ph))*.35);if(t.tuck)k=.45;}
+      else if((j===1||j===6)&&idle)part.rotation.y=Math.sin(time*1.1+t.phase*2)*.22; /* looking around */
+      if(j>1&&j<6){const side=j%2?1:-1,ph=gait+(j===3||j===4?Math.PI:0);part.rotation.set(0,side*Math.sin(ph)*(j<4?.55:.35)*amp,side*Math.max(0,Math.cos(ph))*.35*amp);if(t.tuck)k=.45;}
       part.scale.set(k,k,k);part.updateMatrix();M.multiplyMatrices(base.matrix,part.matrix);turtleMeshes[j].setMatrixAt(t.i,M);
     }
     const ao=s/(1+t.lift);
