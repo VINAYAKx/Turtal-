@@ -53,7 +53,7 @@ export class Renderer{
   /* half-float targets only after the extension passes a live framebuffer completeness check */
   probeHdr(){
     const gl=this.gl;
-    if(import.meta.env.DEV&&window.__FORCE_LDR)return false;
+    if(import.meta.env)if(import.meta.env.DEV&&window.__FORCE_LDR)return false; /* env is absent when run unbuilt */
     if(!gl.getExtension('EXT_color_buffer_float'))return false;
     const t=gl.createTexture(),f=gl.createFramebuffer();this.bind(4,t);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,4,4,0,gl.RGBA,gl.HALF_FLOAT,null);
