@@ -1,0 +1,71 @@
+/* sand blasts: warning ring, explosion, knock-back */
+import * as E from '../engine/index.js';
+import {rand,clamp} from '../engine/util.js';
+import {TAU} from '../engine/math.js';
+import {SFX} from '../engine/audio.js';
+import {HALF} from './config.js';
+import {G,L,turtles,player} from './state.js';
+import {groundY} from './terrain.js';
+import {PLANE,share,decal} from './models.js';
+import {puff,cloud,rgb} from './particles.js';
+import {vulnerable,hurt,throwTurtle} from './turtles.js';
+
+export const blasts=[];
+const DISC=share(E.ring(0,1,40)),RIM=share(E.ring(.86,1,48));
+const BLAST_R=2.4, BLAST_WARN=.8, DUST=[0xc9ad82,0xb39469,0xdec9a3,0x8c704c];
+export function initBlasts(){
+for(let i=0;i<6;i++){
+  const r=decal(RIM,0xffc020,{emit:2.2}),c=decal(DISC,0xff4a10,{opacity:.36,emit:1.3});
+  const scorch=decal(PLANE,0xc2a98a,{shape:3,multiply:true,opacity:0}) /* damp crater: tints the lit sand */;
+  r.visible=c.visible=scorch.visible=false;blasts.push({r,c,scorch,t:-1,x:0,z:0});
+}
+}
+export function resetBlasts(){
+  blasts.forEach(b=>{b.t=-1;b.r.visible=b.c.visible=b.scorch.visible=false;b.scorch.material.opacity=0;});
+}
+/* a billowing column, a low ring rolling outward and a spray of grains */
+function plume(x,y,z){
+  for(let i=0;i<30;i++)cloud(x+rand(-.5,.5),y+rand(0,.5),z+rand(-.5,.5),{vx:rand(-2.6,2.6),vy:rand(1.5,10),vz:rand(-2.6,2.6),life:rand(.7,1.7),r0:rand(.16,.38),r1:rand(.45,1.1),c:rgb(DUST[i%4]),kind:1});
+  for(let i=0;i<14;i++){const a=i/14*TAU+rand(-.2,.2),s=rand(3,5.5);cloud(x+Math.cos(a)*.4,y,z+Math.sin(a)*.4,{vx:Math.cos(a)*s,vy:rand(.1,.7),vz:Math.sin(a)*s,life:rand(.6,1.1),r0:rand(.25,.45),r1:rand(.8,1.3),c:rgb(DUST[i%3]),kind:1});}
+  puff(x,y,z,0x8c704c,44,4.5,9,.07);
+}
+export function explode(b){
+  const gy=groundY(b.x,b.z);
+  SFX.boom();plume(b.x,gy+.3,b.z);
+  if(b.scorch){b.scorch.visible=true;b.scorch.position.set(b.x,gy+.09,b.z);b.scorch.scale.set(BLAST_R*1.7,BLAST_R*1.7,1);b.scorch.material.opacity=.8;}
+  puff(b.x,gy+.2,b.z,0xb39469,40,5,8,.09);puff(b.x,gy+.3,b.z,0xc9ad82,18,4,7,.07);puff(b.x,gy+.3,b.z,0xdec9a3,8,3,6,.055);
+  G.shake=Math.max(G.shake,clamp(.45-Math.hypot(player.x-b.x,player.z-b.z)*.03,0,.4));
+  for(const t of turtles){
+    if(!vulnerable(t))continue;
+    let dx=t.x-b.x,dz=t.z-b.z;const d=Math.hypot(dx,dz);
+    if(d>BLAST_R)continue;
+    if(d<.05){dx=0;dz=1;}else{dx/=d;dz/=d;}
+    dz=Math.abs(dz);               /* never thrown seaward */
+    const k=1-.6*d/BLAST_R,res=t.tuck?.2:1;
+    hurt(t,24*k*(t.tuck?.35:1));
+    throwTurtle(t,dx*7*k*res,(4+4*k)*res,dz*7*k*res);
+  }
+}
+export function updateBlasts(dt){
+  G.blastT-=dt;
+  if(G.blastT<=0&&G.mode==='play'){
+    G.blastT=rand(1.6,2.8)/(1+.15*(G.stage-1));
+    const b=blasts.filter(q=>q.t<0).sort((p,q)=>p.scorch.material.opacity-q.scorch.material.opacity)[0];
+    if(b){
+      const near=Math.random()<.45;
+      b.x=clamp(near?player.x+rand(-3,3):rand(-HALF,HALF),-HALF,HALF);
+      b.z=clamp(near?player.z-rand(2,7):player.z-rand(-3,20),-L+4,-3);
+      b.t=0;SFX.crackle();
+    }
+  }
+  for(const b of blasts){
+    const sm=b.scorch.material;sm.opacity=Math.max(0,sm.opacity-dt*.09);b.scorch.visible=sm.opacity>0;
+    if(b.t<0)continue;
+    b.t+=dt;const u=b.t/BLAST_WARN,gy=groundY(b.x,b.z);
+    if(u>=1){explode(b);b.t=-1;b.r.visible=b.c.visible=false;continue;}
+    b.r.visible=b.c.visible=true;
+    b.r.position.set(b.x,gy+.11,b.z);b.r.scale.set(BLAST_R,BLAST_R,1);b.r.material.opacity=.55+.45*Math.sin(b.t*30);
+    b.c.position.set(b.x,gy+.1,b.z);b.c.scale.set(BLAST_R*u,BLAST_R*u,1);
+    if(Math.random()<.6)puff(b.x+rand(-1,1),gy+.1,b.z+rand(-1,1),0xdec9a3,1,.3,2,.06);
+  }
+}
