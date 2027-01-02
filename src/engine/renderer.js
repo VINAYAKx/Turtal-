@@ -53,7 +53,7 @@ export class Renderer{
   /* half-float targets only after the extension passes a live framebuffer completeness check */
   probeHdr(){
     const gl=this.gl;
-    if(import.meta.env.DEV&&window.__FORCE_LDR)return false;
+    if(import.meta.env)if(import.meta.env.DEV&&window.__FORCE_LDR)return false; /* env is absent when run unbuilt */
     if(!gl.getExtension('EXT_color_buffer_float'))return false;
     const t=gl.createTexture(),f=gl.createFramebuffer();this.bind(4,t);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,4,4,0,gl.RGBA,gl.HALF_FLOAT,null);
@@ -120,7 +120,9 @@ export class Renderer{
   setQuality(name){this.q=PRESETS[name]||PRESETS.medium;this.hdr=this.canHdr&&this.q.hdr;if(!this.lost)this.makeShadow()}
   setSize(w,h){
     const r=Math.max(.3,Math.min(this.ratio,Math.sqrt(this.q.pixels/(w*h))));
-    this.canvas.width=Math.max(1,Math.round(w*r));this.canvas.height=Math.max(1,Math.round(h*r));this.canvas.style.width=w+'px';this.canvas.style.height=h+'px';
+    const c=this.canvas,W=Math.max(1,Math.round(w*r)),H=Math.max(1,Math.round(h*r));
+    if(c.width!==W||c.height!==H){c.width=W;c.height=H;} /* assigning a size wipes the canvas */
+    c.style.width=w+'px';c.style.height=h+'px';
   }
   vao(mesh){
     const gl=this.gl,inst=mesh instanceof Instanced,g=mesh.geometry,holder=inst?mesh:g;

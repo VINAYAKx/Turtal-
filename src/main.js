@@ -13,9 +13,10 @@ import {keys,initInput,toggleTouch} from './game/input.js';
 import {initStage,update} from './game/world.js';
 import {frame,halt,startLoop} from './game/loop.js';
 import {show,togglePause,toggleMute,initMenus} from './ui/menus.js';
+import {initLayout} from './ui/layout.js';
 
 function boot(){
-  initView();initQuality();
+  initView();initQuality();initLayout(resize);
   initTurtles();initBlasts();   /* this order is also the draw order of the ground decals */
 
   const start=()=>{window.focus();initAudio();initStage(1,100);};
@@ -31,8 +32,8 @@ function boot(){
   initStage(1,100);G.mode='title';show('title');
   startLoop();
 
-  /* test hooks: stripped from production builds */
-  if(import.meta.env.DEV)window.__T={G,keys,frame,update,initStage,explode,resolveDive,groundY,camera,blasts,renderer,env,setQuality,
+  /* test hooks: stripped from production builds. The outer check lets the source run unbuilt (GitHub Pages) */
+  if(import.meta.env)if(import.meta.env.DEV)window.__T={G,keys,frame,update,initStage,explode,resolveDive,groundY,camera,blasts,renderer,env,setQuality,
     setAdaptive,halt,setTime:t=>{chooseTod(t);applySky(10);},
     get audio(){return getAudio();},get quality(){return quality;},
     get turtles(){return turtles;},get player(){return player;},get crabs(){return crabs;},get eagles(){return eagles;},get L(){return L;}};

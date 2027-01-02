@@ -5,8 +5,10 @@ import {G} from './state.js';
 
 export const keys={};
 let dashReq=false,joyX=0,joyY=0,touchTuck=false,touchOn=false,joyId=null;
+const grip={x:0,y:0,size:120}; /* centre and drawn size of the stick for the current touch */
 const move={ix:0,iz:0,tuck:false,dash:false};
-export function clearInput(){for(const k in keys)delete keys[k];dashReq=false;joyX=joyY=0;joyId=null;touchTuck=false;$('knob').style.transform='';}
+export function clearInput(){for(const k in keys)delete keys[k];dashReq=false;touchTuck=false;releaseStick();}
+function releaseStick(){joyId=null;joyX=joyY=0;$('knob').style.transform=$('joy').style.transform='';}
 /* movement for one simulation step; a dash press is consumed once */
 export function readInput(){
   move.ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyX;
@@ -17,9 +19,18 @@ export function readInput(){
 }
 function setTouch(v){touchOn=v;$('touch').style.display=v?'block':'none';}
 export const toggleTouch=()=>setTouch(!touchOn);
+/* A touch on the ring steers from its centre. A touch that misses it steers from where the thumb
+   landed, and the ring follows: only up and right of home, so it is never pushed off the screen. */
+function joyStart(e){
+  $('joy').style.transform='';
+  const r=$('joy').getBoundingClientRect(),h=r.width/2,x=r.left+h,y=r.top+h,missed=Math.hypot(e.clientX-x,e.clientY-y)>h;
+  grip.x=missed?e.clientX:x;grip.y=missed?e.clientY:y;grip.size=r.width;
+  if(missed)$('joy').style.transform=`translate(${Math.max(0,e.clientX-x)}px,${Math.min(0,e.clientY-y)}px)`;
+  joyMove(e);
+}
 function joyMove(e){
-  const r=$('joy').getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/45,y=(e.clientY-r.top-r.height/2)/45;
-  const m=Math.hypot(x,y);if(m>1){x/=m;y/=m;}joyX=x;joyY=y;$('knob').style.transform=`translate(${x*38}px,${y*38}px)`;
+  const full=grip.size*.375,travel=grip.size*.317;let x=(e.clientX-grip.x)/full,y=(e.clientY-grip.y)/full;
+  const m=Math.hypot(x,y);if(m>1){x/=m;y/=m;}joyX=x;joyY=y;$('knob').style.transform=`translate(${x*travel}px,${y*travel}px)`;
 }
 export function initInput({togglePause,toggleMute,restart}){
 window.addEventListener('keydown',e=>{
@@ -38,9 +49,9 @@ document.addEventListener('visibilitychange',()=>{
 });
 if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches)setTouch(true);
 window.addEventListener('touchstart',()=>{if(!touchOn)setTouch(true);},{once:true,passive:true});
-$('joy').addEventListener('pointerdown',e=>{joyId=e.pointerId;$('joy').setPointerCapture(joyId);joyMove(e);});
-$('joy').addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e);});
-for(const ev of['pointerup','pointercancel','lostpointercapture'])$('joy').addEventListener(ev,()=>{joyId=null;joyX=joyY=0;$('knob').style.transform='';});
+$('stick').addEventListener('pointerdown',e=>{joyId=e.pointerId;$('stick').setPointerCapture(joyId);joyStart(e);});
+$('stick').addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e);});
+for(const ev of['pointerup','pointercancel','lostpointercapture'])$('stick').addEventListener(ev,e=>{if(e.pointerId===joyId)releaseStick();});
 $('bDash').addEventListener('pointerdown',()=>dashReq=true);
 $('bTuck').addEventListener('pointerdown',e=>{touchTuck=true;$('bTuck').setPointerCapture(e.pointerId);});
 for(const ev of['pointerup','pointercancel','lostpointercapture'])$('bTuck').addEventListener(ev,()=>touchTuck=false);

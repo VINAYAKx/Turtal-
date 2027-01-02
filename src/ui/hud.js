@@ -17,5 +17,5 @@ export function updateHud(dt){
   $('needle').setAttribute('x2',60+38*Math.sin(ang));$('needle').setAttribute('y2',60-38*Math.cos(ang));
   $('orb').setAttribute('cx',60+22*Math.sin(ang));$('orb').setAttribute('cy',60-22*Math.cos(ang));$('orb').setAttribute('fill',ph===3?'#dfe6ff':'#ffd34d');
   const threat=p+(G.stage-1)*.15,lv=threat<.33?0:threat<.7?1:2,al=$('alert');
-  al.textContent='PREDATOR ALERT: '+['LOW','HIGH','CRITICAL'][lv];al.style.color=['#9ff0b0','#ffc65c','#ff6b5c'][lv];
+  $('aLvl').textContent=['LOW','HIGH','CRITICAL'][lv];al.style.color=['#9ff0b0','#ffc65c','#ff6b5c'][lv];
 }
