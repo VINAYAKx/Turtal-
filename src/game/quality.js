@@ -1,6 +1,6 @@
 /* graphics presets: resolution, effects and the automatic step down */
 import * as E from '../engine/index.js';
-import {isTouch} from '../engine/util.js';
+import {isTouch,clamp} from '../engine/util.js';
 import {renderer,camera} from './view.js';
 import {G} from './state.js';
 import {env} from './time-of-day.js';
@@ -11,7 +11,9 @@ let userQ=false,pixelRatio=1,acc=0,n=0,adaptive=true,pending=null;
 
 export function resize(){
   const w=window.innerWidth||1,h=window.innerHeight||1;
-  renderer.ratio=pixelRatio;renderer.setSize(w,h);camera.aspect=w/h;camera.fov=w<h?74:52;camera.update();
+  renderer.ratio=pixelRatio;renderer.setSize(w,h);camera.aspect=w/h;
+  /* squarer screens (iPad) get a taller view, so the beach is not cropped at the sides */
+  const tall=w<h;camera.fov=clamp(2*Math.atan((tall?.36:.8)/camera.aspect)*180/Math.PI,tall?74:52,tall?80:74);camera.update();
 }
 export function setQuality(name){
   if(!E.PRESETS[name])return;
@@ -23,7 +25,7 @@ export function setQuality(name){
 }
 export function initQuality(){
   try{const s=localStorage.getItem('tortuga_gfx');if(E.PRESETS[s]){quality=s;userQ=true;}}catch(e){}
-  window.addEventListener('resize',resize);setQuality(quality);
+  setQuality(quality);
 }
 export function pickQuality(name){
   userQ=true;try{localStorage.setItem('tortuga_gfx',name);}catch(e){}

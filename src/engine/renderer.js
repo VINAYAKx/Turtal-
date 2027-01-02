@@ -120,7 +120,9 @@ export class Renderer{
   setQuality(name){this.q=PRESETS[name]||PRESETS.medium;this.hdr=this.canHdr&&this.q.hdr;if(!this.lost)this.makeShadow()}
   setSize(w,h){
     const r=Math.max(.3,Math.min(this.ratio,Math.sqrt(this.q.pixels/(w*h))));
-    this.canvas.width=Math.max(1,Math.round(w*r));this.canvas.height=Math.max(1,Math.round(h*r));this.canvas.style.width=w+'px';this.canvas.style.height=h+'px';
+    const c=this.canvas,W=Math.max(1,Math.round(w*r)),H=Math.max(1,Math.round(h*r));
+    if(c.width!==W||c.height!==H){c.width=W;c.height=H;} /* assigning a size wipes the canvas */
+    c.style.width=w+'px';c.style.height=h+'px';
   }
   vao(mesh){
     const gl=this.gl,inst=mesh instanceof Instanced,g=mesh.geometry,holder=inst?mesh:g;

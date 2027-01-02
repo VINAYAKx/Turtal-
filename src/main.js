@@ -13,9 +13,10 @@ import {keys,initInput,toggleTouch} from './game/input.js';
 import {initStage,update} from './game/world.js';
 import {frame,halt,startLoop} from './game/loop.js';
 import {show,togglePause,toggleMute,initMenus} from './ui/menus.js';
+import {initLayout} from './ui/layout.js';
 
 function boot(){
-  initView();initQuality();
+  initView();initQuality();initLayout(resize);
   initTurtles();initBlasts();   /* this order is also the draw order of the ground decals */
 
   const start=()=>{window.focus();initAudio();initStage(1,100);};
